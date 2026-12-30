@@ -6,7 +6,7 @@ import {
   validateHttpsUrl,
   requestExternalJson
 } from "../lib/api-client.js";
-import { validateDownloadUrl } from "../lib/xrina-api.js";
+import { requestXrinaJson, validateDownloadUrl } from "../lib/xrina-api.js";
 import { searchYouTubeAudio } from "../lib/youtube-play.js";
 
 const TIKTOK_HOSTS = ["tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"];

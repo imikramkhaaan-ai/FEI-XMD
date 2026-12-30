@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import path from "node:path";
+import { rmSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 
@@ -8,6 +9,7 @@ import config from "./config/bot.config.js";
 import theme from "./config/theme.config.js";
 import { loadCommands } from "./handlers/command-loader.js";
 import { createWhatsAppRuntime } from "./lib/whatsapp-runtime.js";
+import { startPairingPage } from "./lib/web-pairing.js";
 
 function normalizePhone(value) {
   return String(value || "").replace(/\D/g, "");
@@ -35,6 +37,7 @@ export async function runLocalTerminal(options = {}) {
 
   let shuttingDown = false;
   let rl = null;
+  let pairingPage = null;
 
   async function shutdown(signal = "") {
     if (shuttingDown) return;
@@ -44,6 +47,7 @@ export async function runLocalTerminal(options = {}) {
       rl.close();
       rl = null;
     }
+    pairingPage?.close();
     await runtime.stop().catch(error => {
       console.warn("Could not stop FEI XMD cleanly:", error && error.message || error);
     });
@@ -68,6 +72,10 @@ export async function runLocalTerminal(options = {}) {
   });
   runtime.on("loggedOut", () => {
     console.error("This WhatsApp session was logged out. Remove the local auth folder and pair again.");
+    if (!process.env.PORT) return;
+    // On a host: drop the dead credentials and exit so the restart shows a fresh QR.
+    rmSync(path.join(sessionDirectory, "creds.json"), { force: true });
+    process.exit(1);
   });
   runtime.on("runtimeError", error => {
     console.error("FEI XMD runtime error:", error && error.message || error);
@@ -80,13 +88,23 @@ export async function runLocalTerminal(options = {}) {
     console.log("Loaded " + commands.length + " command module(s).");
     console.log("Press Ctrl+C to stop the runtime.\n");
 
+    // Hosts set PORT: serve the QR code there. Must listen for "qr" before start().
+    if (process.env.PORT) {
+      pairingPage = await startPairingPage({
+        runtime,
+        port: Number(process.env.PORT),
+        key: process.env.PAIR_KEY
+      });
+    }
+
     await runtime.start();
     const status = runtime.getStatus();
 
     if (!status.paired && !status.connected) {
       let phoneNumber = normalizePhone(process.env.PAIRING_NUMBER || "");
 
-      while (!shuttingDown && !phoneNumber) {
+      // Without a terminal nobody can answer the prompt; the QR page is used instead.
+      while (!shuttingDown && !phoneNumber && stdin.isTTY) {
         rl = createInterface({ input: stdin, output: stdout });
         const answer = await rl.question(
           "Enter your WhatsApp number with country code (digits only, e.g. 2348012345678), or Q to cancel: "
