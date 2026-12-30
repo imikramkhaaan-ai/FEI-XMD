@@ -120,6 +120,10 @@ Use the official [FEI XMD pairing portal](https://fei-xmd.benfeilab.com) for bro
 5. On your phone, open **WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead**.
 6. Enter the code shown in the terminal. Keep the terminal process running while FEI XMD connects.
 
+**QR pairing in a browser (hosted deployments)**
+
+When `PORT` is set, as it is on most hosts, the bot serves a QR code page. The startup log prints its path, `/?key=...`; open it on your public domain and scan with **WhatsApp → Linked devices → Link a device**. Set `PAIR_KEY` to choose the key yourself. To stay linked across redeploys, keep `FEI_SESSION_DIR` on a persistent volume.
+
 For unattended startup, set `PAIRING_NUMBER` in `.env`; this skips the interactive number prompt and requests a code for that number. Leave it empty to use the interactive terminal prompt. The pairing code is sensitive: do not share it or publish terminal screenshots containing it.
 
 The pairing website and the bot source code are separate project components: this repository contains the main WhatsApp bot, while the official portal provides the web-based pairing experience.
